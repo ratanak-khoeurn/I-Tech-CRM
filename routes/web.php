@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AlumniEventController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\DeviceAttendanceController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\ClassAttendanceController;
 use App\Http\Controllers\CommunicationController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CourseCategoryController;
+use App\Http\Controllers\CourseMaterialController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EmployeeController;
@@ -38,14 +40,20 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentMovementController;
 use App\Http\Controllers\StudentNoteController;
+use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StudyGroupController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\StudentFaceController;
 use App\Http\Controllers\EmployeeFaceController;
 use App\Http\Controllers\FaceController;
+use Illuminate\Support\Facades\Auth;
 
-Route::get('/', fn () => redirect()->route('dashboard'));
+Route::get('/', function () {
+    $user = Auth::user();
+
+    return redirect()->route($user && $user->isPortalUser() ? 'portal.dashboard' : 'dashboard');
+})->middleware('auth');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
@@ -57,13 +65,15 @@ Route::middleware('guest')->group(function () {
 Route::post('logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::post('campus/switch', [CampusController::class, 'switchCampus'])->name('campus.switch');
+    // Everything below is CRM work. A student-role account signs in to /portal only, so each
+    // data route names the managing roles; without it a student could read every student.
+    Route::get('dashboard', [DashboardController::class, 'index'])->middleware('role:super_admin,admin,staff')->name('dashboard');
+    Route::post('campus/switch', [CampusController::class, 'switchCampus'])->middleware('role:super_admin,admin,staff')->name('campus.switch');
     Route::get('profile', [ProfileController::class, 'index'])->name('profile.index');
     Route::resource('roles', RoleController::class)->middleware('role:super_admin');
-    // Students — viewer: read only; staff+: manage
-    Route::get('students/export', [StudentController::class, 'export'])->name('students.export');
-    Route::get('students/pipeline', [PipelineController::class, 'index'])->name('students.pipeline');
+    // Students — staff and up only; portal users get /portal.
+    Route::get('students/export', [StudentController::class, 'export'])->middleware('role:super_admin,admin,staff')->name('students.export');
+    Route::get('students/pipeline', [PipelineController::class, 'index'])->middleware('role:super_admin,admin,staff')->name('students.pipeline');
     Route::patch('students/{student}/pipeline-stage', [PipelineController::class, 'updateStage'])->middleware('role:super_admin,admin,staff')->name('students.pipeline-stage');
     Route::get('students/duplicates', [StudentController::class, 'duplicates'])->middleware('role:super_admin,admin,staff')->name('students.duplicates');
     Route::post('students/merge', [StudentController::class, 'merge'])->middleware('role:super_admin,admin,staff')->name('students.merge');
@@ -74,10 +84,10 @@ Route::middleware('auth')->group(function () {
     Route::get('student-change-requests', [StudentController::class, 'changeRequests'])->middleware('role:super_admin,admin')->name('student-change-requests.index');
     Route::patch('student-change-requests/{changeRequest}', [StudentController::class, 'reviewChangeRequest'])->middleware('role:super_admin,admin')->name('student-change-requests.review');
     Route::post('students/{student}/restore', [StudentController::class, 'restore'])->middleware('role:super_admin,admin,staff')->name('students.restore');
-    Route::get('students/{student}/profile-export', [StudentController::class, 'profileExport'])->name('students.profile-export');
-    Route::get('students/{student}/card', [StudentController::class, 'card'])->name('students.card');
-    Route::get('students/{student}/certificate', [StudentController::class, 'certificate'])->name('students.certificate');
-    Route::resource('students', StudentController::class)->parameters(['students' => 'student']);
+    Route::get('students/{student}/profile-export', [StudentController::class, 'profileExport'])->middleware('role:super_admin,admin,staff')->name('students.profile-export');
+    Route::get('students/{student}/card', [StudentController::class, 'card'])->middleware('role:super_admin,admin,staff')->name('students.card');
+    Route::get('students/{student}/certificate', [StudentController::class, 'certificate'])->middleware('role:super_admin,admin,staff')->name('students.certificate');
+    Route::resource('students', StudentController::class)->middleware('role:super_admin,admin,staff')->parameters(['students' => 'student']);
 
     Route::middleware('role:super_admin,admin,staff')->prefix('attendance')->name('attendance.')->group(function () {
         Route::get('/', [AttendanceController::class, 'index'])->name('index');
@@ -106,22 +116,23 @@ Route::middleware('auth')->group(function () {
     Route::post('students/{student}/notes', [StudentNoteController::class, 'store'])->middleware('role:super_admin,admin,staff')->name('students.notes.store');
     Route::delete('notes/{note}', [StudentNoteController::class, 'destroy'])->middleware('role:super_admin,admin,staff')->name('notes.destroy');
     Route::post('students/{student}/documents', [DocumentController::class, 'store'])->middleware('role:super_admin,admin,staff')->name('students.documents.store');
-    Route::get('documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
+    Route::get('documents/{document}/download', [DocumentController::class, 'download'])->middleware('role:super_admin,admin,staff')->name('documents.download');
     Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->middleware('role:super_admin,admin,staff')->name('documents.destroy');
 
     // Communications
     Route::resource('communications', CommunicationController::class)->except(['create', 'show'])
+        ->middleware('role:super_admin,admin,staff')
         ->parameters(['communications' => 'communication']);
     Route::post('students/{student}/communications', [CommunicationController::class, 'store'])
         ->middleware('role:super_admin,admin,staff')->name('students.communications.store');
 
     // Follow-up tasks
-    Route::get('follow-ups/calendar', [FollowUpController::class, 'calendar'])->name('follow-ups.calendar');
+    Route::get('follow-ups/calendar', [FollowUpController::class, 'calendar'])->middleware('role:super_admin,admin,staff')->name('follow-ups.calendar');
     Route::patch('follow-ups/{task}/status', [FollowUpController::class, 'updateStatus'])->middleware('role:super_admin,admin,staff')->name('follow-ups.status');
-    Route::resource('follow-ups', FollowUpController::class)->except(['create', 'show'])->parameters(['follow-ups' => 'task']);
+    Route::resource('follow-ups', FollowUpController::class)->except(['create', 'show'])->middleware('role:super_admin,admin,staff')->parameters(['follow-ups' => 'task']);
 
     // Alumni events
-    Route::resource('events', AlumniEventController::class)->parameters(['events' => 'event']);
+    Route::resource('events', AlumniEventController::class)->middleware('role:super_admin,admin,staff')->parameters(['events' => 'event']);
     Route::post('events/{event}/registrations', [EventRegistrationController::class, 'store'])->middleware('role:super_admin,admin,staff')->name('events.registrations.store');
     Route::post('events/registrations/{registration}/email', [EventRegistrationController::class, 'emailConfirmation'])->middleware('role:super_admin,admin,staff')->name('events.registrations.email');
     Route::patch('events/registrations/{registration}', [EventRegistrationController::class, 'update'])->middleware('role:super_admin,admin,staff')->name('events.registrations.update');
@@ -144,13 +155,13 @@ Route::middleware('auth')->group(function () {
     Route::post('opportunities/{opportunity}/applications', [OpportunityController::class, 'storeApplication'])->middleware('role:super_admin,admin,staff')->name('opportunities.applications.store');
     Route::patch('opportunities/applications/{application}', [OpportunityController::class, 'updateApplication'])->middleware('role:super_admin,admin,staff')->name('opportunities.applications.update');
     Route::delete('opportunities/applications/{application}', [OpportunityController::class, 'destroyApplication'])->middleware('role:super_admin,admin,staff')->name('opportunities.applications.destroy');
-    Route::resource('opportunities', OpportunityController::class)->except(['show'])->parameters(['opportunities' => 'opportunity']);
-    Route::get('opportunities/{opportunity}', [OpportunityController::class, 'show'])->name('opportunities.show');
+    Route::resource('opportunities', OpportunityController::class)->except(['show'])->middleware('role:super_admin,admin,staff')->parameters(['opportunities' => 'opportunity']);
+    Route::get('opportunities/{opportunity}', [OpportunityController::class, 'show'])->middleware('role:super_admin,admin,staff')->name('opportunities.show');
 
     // Reports
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/data/{type}', [ReportController::class, 'data'])->name('reports.data');
-    Route::get('reports/export/{type}/{format}', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('reports', [ReportController::class, 'index'])->middleware('role:super_admin,admin,staff')->name('reports.index');
+    Route::get('reports/data/{type}', [ReportController::class, 'data'])->middleware('role:super_admin,admin,staff')->name('reports.data');
+    Route::get('reports/export/{type}/{format}', [ReportController::class, 'export'])->middleware('role:super_admin,admin,staff')->name('reports.export');
 
     // Finance (admin+)
     Route::middleware('role:super_admin,admin')->group(function () {
@@ -209,11 +220,11 @@ Route::middleware('auth')->group(function () {
     });
 
     // Documents overview
-    Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+    Route::get('documents', [DocumentController::class, 'index'])->middleware('role:super_admin,admin,staff')->name('documents.index');
 
     // Notifications
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::post('notifications/generate', [NotificationController::class, 'generate'])->name('notifications.generate');
+    Route::post('notifications/generate', [NotificationController::class, 'generate'])->middleware('role:super_admin,admin,staff')->name('notifications.generate');
     Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
@@ -236,6 +247,32 @@ Route::middleware('auth')->group(function () {
             EmployeeFaceController::class,
             'register'
         ])->name('face.register.employee');
+    });
+
+    // Announcements and course handouts are authored by staff; a portal account only ever
+    // reads them through /portal, filtered down to its own student record.
+    Route::middleware('role:super_admin,admin,staff')->group(function () {
+        Route::post('announcements/{announcement}/toggle', [AnnouncementController::class, 'toggle'])->name('announcements.toggle');
+        Route::resource('announcements', AnnouncementController::class)->except(['show'])->parameters(['announcements' => 'announcement']);
+        Route::get('materials/{material}/download', [CourseMaterialController::class, 'download'])->name('materials.download');
+        Route::resource('materials', CourseMaterialController::class)->except(['show'])->parameters(['materials' => 'material']);
+    });
+
+    // Portal: the only screens a student-role account may open. The shared login gets the
+    // noticeboard pages; the two personal ones need a linked student record, so they stay
+    // closed to it.
+    Route::middleware('role:student,student_portal')->prefix('portal')->name('portal.')->group(function () {
+        Route::get('/', [StudentPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('events', [StudentPortalController::class, 'events'])->name('events');
+        Route::get('announcements', [StudentPortalController::class, 'announcements'])->name('announcements');
+        Route::get('announcements/{announcement}', [StudentPortalController::class, 'announcement'])->name('announcement');
+        Route::get('materials', [StudentPortalController::class, 'materials'])->name('materials');
+        Route::get('materials/{material}/download', [StudentPortalController::class, 'download'])->name('materials.download');
+
+        Route::middleware('role:student')->group(function () {
+            Route::get('courses', [StudentPortalController::class, 'courses'])->name('courses');
+            Route::get('profile', [StudentPortalController::class, 'profile'])->name('profile');
+        });
     });
 });
 

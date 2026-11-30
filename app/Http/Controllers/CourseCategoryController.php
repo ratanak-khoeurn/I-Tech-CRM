@@ -7,6 +7,7 @@ use App\Models\CourseCategory;
 use App\Models\Program;
 use App\Models\Semester;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CourseCategoryController extends Controller
 {
@@ -60,7 +61,7 @@ class CourseCategoryController extends Controller
             'penalty' => 'nullable|boolean',
         ]);
 
-        CourseCategory::create([
+        $category = CourseCategory::create([
             'code' => $validated['code'],
             'name_en' => $validated['name_en'],
             'name_kh' => $validated['name_kh'] ?? null,
@@ -72,6 +73,8 @@ class CourseCategoryController extends Controller
             'extra_course' => $request->boolean('extra_course'),
             'penalty' => $request->boolean('penalty'),
         ]);
+
+        $this->applyYearLink($category, (int) $validated['academic_year_id']);
 
         return back()->with(
             'success',
@@ -112,6 +115,8 @@ class CourseCategoryController extends Controller
             'penalty' => $request->boolean('penalty'),
         ]);
 
+        $this->applyYearLink($category, (int) $validated['academic_year_id']);
+
         return back()->with(
             'success',
             'Course category updated successfully.'
@@ -131,5 +136,26 @@ class CourseCategoryController extends Controller
             'success',
             'Course category deleted successfully.'
         );
+    }
+
+    /**
+     * The category form picks one academic year while the Academic Years page ticks many, so
+     * this writes the pick into the tick list too and both pages show the same assignment.
+     * A year that already keeps its own course list also takes this category's courses, which
+     * is what ticking a category does on the Academic Years page.
+     */
+    private function applyYearLink(CourseCategory $category, int $academicYearId): void
+    {
+        DB::transaction(function () use ($category, $academicYearId) {
+            $category->academicYears()->syncWithoutDetaching([$academicYearId]);
+
+            $year = AcademicYear::find($academicYearId);
+
+            if ($year && $year->courses()->exists()) {
+                $year->courses()->syncWithoutDetaching(
+                    $category->courses()->pluck('courses.id')->all()
+                );
+            }
+        });
     }
 }

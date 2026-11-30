@@ -60,9 +60,29 @@
                 @error('role_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             @php
-    $selectedCampusIds = array_map('intval', $selectedCampusIds ?? []);
-    $campusBound = in_array((int) old('role_id', $user->role_id), array_map('intval', $campusBoundRoleIds), true);
-@endphp
+                $studentLinkVisible = (int) old('role_id', $user->role_id) === (int) ($studentRoleId ?? 0);
+            @endphp
+            <div class="mb-3" id="studentLink" @if(!$studentLinkVisible) style="display:none" @endif>
+                <label class="form-label">Student Record</label>
+                <select name="student_id" class="form-select @error('student_id') is-invalid @enderror">
+                    <option value="">Match by email or phone when saving</option>
+                    @foreach($students as $student)
+                        <option value="{{ $student->id }}" {{ (int) old('student_id', $user->student_id ?? 0) === (int) $student->id ? 'selected' : '' }}>
+                            {{ $student->student_code }} — {{ $student->name_english ?: $student->name_khmer }} ({{ \App\Models\Student::STAGE_LABELS[$student->student_stage] ?? $student->student_stage }})
+                        </option>
+                    @endforeach
+                </select>
+                <div class="form-text">
+                    A Student-role account only sees this record's courses, events and materials.
+                    Left blank, the link is taken from the email or phone above, but only when
+                    exactly one student matches.
+                </div>
+                @error('student_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            </div>
+            @php
+                $selectedCampusIds = array_map('intval', $selectedCampusIds ?? []);
+                $campusBound = in_array((int) old('role_id', $user->role_id), array_map('intval', $campusBoundRoleIds), true);
+            @endphp
 
 <div class="mb-3" id="campusAssignment" @if(!$campusBound) style="display:none" @endif>
     <label class="form-label">Assigned Campuses</label>
@@ -134,10 +154,18 @@
     (function () {
         const roleSelect = document.querySelector('select[name="role_id"]');
         const campusBlock = document.getElementById('campusAssignment');
+        const studentBlock = document.getElementById('studentLink');
         const campusBoundRoleIds = @json(array_map('intval', $campusBoundRoleIds));
-        if (!roleSelect || !campusBlock) return;
+        const studentRoleId = @json($studentRoleId);
+        if (!roleSelect) return;
         const sync = () => {
-            campusBlock.style.display = campusBoundRoleIds.includes(parseInt(roleSelect.value, 10)) ? '' : 'none';
+            const roleId = parseInt(roleSelect.value, 10);
+            if (campusBlock) {
+                campusBlock.style.display = campusBoundRoleIds.includes(roleId) ? '' : 'none';
+            }
+            if (studentBlock) {
+                studentBlock.style.display = roleId === studentRoleId ? '' : 'none';
+            }
         };
         roleSelect.addEventListener('change', sync);
         sync();

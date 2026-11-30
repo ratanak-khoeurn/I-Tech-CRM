@@ -22,6 +22,45 @@
                     width="auto">
             </div>
             <nav class="sidebar-nav">
+                @if (auth()->user()->isPortalUser())
+                    {{-- Portal accounts get one short menu; every CRM section below is staff-only. --}}
+                    <div class="nav-section">My Portal</div>
+                    <a href="{{ route('portal.dashboard') }}"
+                        class="nav-link {{ request()->routeIs('portal.dashboard') ? 'active' : '' }}">
+                        <i class="bi bi-house"></i> Dashboard
+                    </a>
+                    @if (auth()->user()->isStudent())
+                        <a href="{{ route('portal.courses') }}"
+                            class="nav-link {{ request()->routeIs('portal.courses') ? 'active' : '' }}">
+                            <i class="bi bi-mortarboard"></i> My Courses
+                        </a>
+                    @endif
+                    <a href="{{ route('portal.announcements') }}"
+                        class="nav-link {{ request()->routeIs('portal.announcement*') ? 'active' : '' }}">
+                        <i class="bi bi-megaphone"></i> Announcements
+                    </a>
+                    <a href="{{ route('portal.materials') }}"
+                        class="nav-link {{ request()->routeIs('portal.materials*') ? 'active' : '' }}">
+                        <i class="bi bi-journal-text"></i> Materials
+                    </a>
+                    <a href="{{ route('portal.events') }}"
+                        class="nav-link {{ request()->routeIs('portal.events') ? 'active' : '' }}">
+                        <i class="bi bi-calendar-event"></i> Events
+                    </a>
+                    @if (auth()->user()->isStudent())
+                        <a href="{{ route('portal.profile') }}"
+                            class="nav-link {{ request()->routeIs('portal.profile') ? 'active' : '' }}">
+                            <i class="bi bi-person"></i> My Profile
+                        </a>
+                    @endif
+                    @if (auth()->user()->isSharedPortal())
+                        <div class="px-2 small text-white-50 mt-2">Shared portal login: centre
+                            announcements, events and handouts for every class.</div>
+                    @elseif (! auth()->user()->student_id)
+                        <div class="px-2 small text-white-50 mt-2">This account is not linked to a
+                            student record yet, so the portal is empty. Contact the centre office.</div>
+                    @endif
+                @else
                 <div class="nav-section">Overview</div>
                 <a href="{{ route('dashboard') }}"
                     class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
@@ -52,6 +91,16 @@
                     class="nav-link {{ request()->routeIs('documents.*') ? 'active' : '' }}">
                     <i class="bi bi-folder2-open"></i> Documents
                 </a>
+                @if (auth()->user()->canManageStudents())
+                    <a href="{{ route('announcements.index') }}"
+                        class="nav-link {{ request()->routeIs('announcements.*') ? 'active' : '' }}">
+                        <i class="bi bi-megaphone"></i> Announcements
+                    </a>
+                    <a href="{{ route('materials.index') }}"
+                        class="nav-link {{ request()->routeIs('materials.*') ? 'active' : '' }}">
+                        <i class="bi bi-journal-text"></i> Course Materials
+                    </a>
+                @endif
                 @if (auth()->user()->canManageStudents())
                     <a href="{{ route('attendance.face') }}"
                         class="nav-link {{ request()->routeIs('attendance.face') ? 'active' : '' }}">
@@ -169,6 +218,7 @@
                         </a>
                     @endif
                 @endif
+                @endif
             </nav>
             <div class="sidebar-footer">
                 <small class="text-white-50">&copy; {{ date('Y') }}
@@ -183,12 +233,14 @@
                 <button class="btn btn-light btn-sm d-lg-none" id="sidebarToggle" aria-label="Toggle menu">
                     <i class="bi bi-list fs-5"></i>
                 </button>
-                <form class="topbar-search" action="{{ route('students.index') }}" method="GET" role="search">
-                    <i class="bi bi-search"></i>
-                    <input type="search" name="q" class="form-control form-control-sm"
-                        placeholder="Search students by name, ID, phone, email, course, company..."
-                        value="{{ request('q') }}">
-                </form>
+                @unless (auth()->user()->isPortalUser())
+                    <form class="topbar-search" action="{{ route('students.index') }}" method="GET" role="search">
+                        <i class="bi bi-search"></i>
+                        <input type="search" name="q" class="form-control form-control-sm"
+                            placeholder="Search students by name, ID, phone, email, course, company..."
+                            value="{{ request('q') }}">
+                    </form>
+                @endunless
                 <div class="topbar-actions">
                     @php($__myCampuses = \App\Support\CampusContext::manageableCampuses(auth()->user(), true))
                     @php($__myActiveCampusId = \App\Support\CampusContext::current(auth()->user()))
@@ -290,7 +342,7 @@
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li>
-                                <a class="dropdown-item" href="{{ route('profile.index') }}">
+                                <a class="dropdown-item" href="{{ auth()->user()->isStudent() ? route('portal.profile') : (auth()->user()->isSharedPortal() ? route('portal.dashboard') : route('profile.index')) }}">
                                     <i class="bi bi-person-badge me-2"></i>View my profile
                                 </a>
                             </li>

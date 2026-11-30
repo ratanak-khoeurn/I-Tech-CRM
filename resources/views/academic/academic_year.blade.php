@@ -107,7 +107,8 @@
                     <th>From</th>
                     <th>To</th>
                     <th>Campus</th>
-                    <th>Course Category</th>
+                    <th>Categories</th>
+                    <th>Courses</th>
                     <th class="text-center">Current</th>
                     <th class="text-end">Actions</th>
                 </tr>
@@ -135,8 +136,32 @@
                         {{ $year->campus->name ?? '—' }}
                     </td>
 
-                    <td>
-                        {{ $year->courseCategory->name_en ?? '—' }}
+                    <td class="small">
+                        @if($year->courseCategories->isEmpty())
+                            <span class="text-muted">—</span>
+                        @else
+                            @foreach($year->courseCategories as $category)
+                                <span class="badge text-bg-{{ $category->id === $year->course_category_id ? 'primary' : 'light border text-dark' }} mb-1">
+                                    {{ $category->name_en }}
+                                </span>
+                            @endforeach
+                        @endif
+                    </td>
+
+                    <td class="small">
+                        @if($year->courses->isEmpty())
+                            <span class="text-muted">—</span>
+                        @else
+                            <div class="mb-1">
+                                <span class="badge text-bg-light border">{{ $year->courses->count() }} course{{ $year->courses->count() === 1 ? '' : 's' }}</span>
+                            </div>
+                            @foreach($year->courses->take(3) as $course)
+                                <div class="text-truncate" title="{{ $course->name }}">{{ $course->name }}</div>
+                            @endforeach
+                            @if($year->courses->count() > 3)
+                                <div class="text-muted">+{{ $year->courses->count() - 3 }} more</div>
+                            @endif
+                        @endif
                     </td>
 
                     <td class="text-center">
@@ -197,6 +222,8 @@
 
                                 @csrf
                                 @method('PUT')
+                                {{-- Marks which modal was submitted so a failed save only re-ticks that form's courses. --}}
+                                <input type="hidden" name="form_key" value="edit{{ $year->id }}">
 
                                 <div class="modal-header">
 
@@ -289,32 +316,22 @@
 
                                         </div>
 
-                                        {{-- Course Category --}}
+                                        {{-- Categories + courses --}}
                                         <div class="col-md-12">
+                                            @php
+                                                $oldKey = old('form_key');
+                                                $used = $oldKey === 'edit'.$year->id;
+                                            @endphp
 
-                                            <label class="form-label">
-                                                Course Category
-                                                <span class="text-muted small">(optional)</span>
-                                            </label>
-
-                                            <select name="course_category_id"
-                                                    class="form-select">
-
-                                                <option value="">
-                                                    None — set later
-                                                </option>
-
-                                                @foreach($categories as $category)
-
-                                                    <option value="{{ $category->id }}"
-                                                        @selected($year->course_category_id == $category->id)>
-                                                        {{ $category->name_en }}
-                                                    </option>
-
-                                                @endforeach
-
-                                            </select>
-
+                                            @include('academic._course-picker', [
+                                                'pickerId' => 'year'.$year->id,
+                                                'selectedIds' => $used
+                                                    ? (array) old('course_ids', $year->courses->pluck('id')->all())
+                                                    : $year->courses->pluck('id')->all(),
+                                                'selectedCategoryIds' => $used
+                                                    ? (array) old('course_category_ids', $year->courseCategories->pluck('id')->all())
+                                                    : $year->courseCategories->pluck('id')->all(),
+                                            ])
                                         </div>
 
                                         {{-- Current --}}
@@ -440,7 +457,7 @@
 
                 <tr>
 
-                    <td colspan="7">
+                    <td colspan="8">
 
                         <div class="empty-state py-5">
 
@@ -490,6 +507,7 @@
                   action="{{ route('academic-years.store') }}">
 
                 @csrf
+                <input type="hidden" name="form_key" value="add">
 
                 <div class="modal-header">
 
@@ -578,31 +596,13 @@
 
                         </div>
 
-                        {{-- Course Category --}}
+                        {{-- Categories + courses --}}
                         <div class="col-md-12">
-
-                            <label class="form-label">
-                                Course Category
-                                <span class="text-muted small">(optional)</span>
-                            </label>
-
-                            <select name="course_category_id"
-                                    class="form-select">
-
-                                <option value="">
-                                    None — set later
-                                </option>
-
-                                @foreach($categories as $category)
-
-                                    <option value="{{ $category->id }}">
-                                        {{ $category->name_en }}
-                                    </option>
-
-                                @endforeach
-
-                            </select>
-
+                            @include('academic._course-picker', [
+                                'pickerId' => 'add',
+                                'selectedIds' => (array) old('course_ids', []),
+                                'selectedCategoryIds' => (array) old('course_category_ids', []),
+                            ])
                         </div>
 
                         {{-- Current Year --}}
@@ -653,4 +653,57 @@
 
 </div>
 
+@if($errors->any())
+    <div id="academicYearErrorForm" data-form="{{ old('form_key') }}" hidden></div>
+@endif
+
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    function refresh(form) {
+        const counter = form.querySelector('.picker-count');
+        if (!counter) return;
+
+        const categories = form.querySelectorAll('input[name="course_category_ids[]"]:checked').length;
+        const courses = form.querySelectorAll('input[name="course_ids[]"]:checked').length;
+
+        counter.textContent = !categories && !courses
+            ? 'Nothing ticked yet — this year is not limited to any category or course.'
+            : categories + ' categor' + (categories === 1 ? 'y' : 'ies')
+                + ' and ' + courses + ' course' + (courses === 1 ? '' : 's') + ' ticked.';
+    }
+
+    document.querySelectorAll('form').forEach(function (form) {
+        if (!form.querySelector('.picker-count')) return;
+
+        refresh(form);
+
+        // Ticking a category claims every course inside it; ticking a course pulls its
+        // category along, because a course may not belong to a year its category does not.
+        form.addEventListener('change', function (event) {
+            const box = event.target;
+
+            if (box.name === 'course_category_ids[]') {
+                form.querySelectorAll('input[name="course_ids[]"][data-category="' + box.value + '"]')
+                    .forEach(function (course) { course.checked = box.checked; });
+            } else if (box.name === 'course_ids[]' && box.checked && box.dataset.category) {
+                const parent = form.querySelector(
+                    'input[name="course_category_ids[]"][data-category="' + box.dataset.category + '"]'
+                );
+                if (parent) parent.checked = true;
+            }
+
+            refresh(form);
+        });
+    });
+
+    // Validation failures land on a closed modal, so reopen the one that was submitted.
+    const marker = document.getElementById('academicYearErrorForm');
+    const target = marker && document.querySelector('#' + CSS.escape(marker.dataset.form === 'add'
+        ? 'addAcademicYearModal' : 'editAcademicYearModal' + marker.dataset.form.slice(4)));
+    if (target && window.bootstrap) window.bootstrap.Modal.getOrCreateInstance(target).show();
+});
+</script>
+@endpush

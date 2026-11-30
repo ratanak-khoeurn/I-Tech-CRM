@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\CampusScoped;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -51,6 +52,26 @@ class AcademicYear extends Model
             CourseCategory::class,
             'course_category_id'
         );
+    }
+
+    /**
+     * The courses this academic year runs. One year covers many courses, and a course can
+     * repeat in later years, so the link lives in academic_year_course.
+     */
+    public function courses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'academic_year_course')
+            ->withTimestamps();
+    }
+
+    /**
+     * The course categories this academic year runs, alongside courses in its own pivot.
+     * courseCategory() above stays as the single "primary" label other pages display.
+     */
+    public function courseCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(CourseCategory::class, 'academic_year_course_category')
+            ->withTimestamps();
     }
 
     public function semesters(): HasMany

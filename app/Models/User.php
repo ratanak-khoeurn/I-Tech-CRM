@@ -15,7 +15,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     protected $fillable = [
-        'name', 'email', 'password', 'role_id', 'phone', 'avatar', 'is_active',
+        'name', 'email', 'password', 'role_id', 'student_id', 'phone', 'avatar', 'is_active',
     ];
 
     protected $hidden = [
@@ -35,6 +35,46 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /**
+     * The CRM record this account is the portal for. Only student-role accounts have one.
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * True for the portal-only roles, which see the student portal instead of the CRM.
+     */
+    public function isStudent(): bool
+    {
+        return $this->hasRole('student');
+    }
+
+    /** The shared noticeboard login: portal screens, but no student record of its own. */
+    public function isSharedPortal(): bool
+    {
+        return $this->hasRole('student_portal');
+    }
+
+    public function isPortalUser(): bool
+    {
+        return $this->hasRole('student', 'student_portal');
+    }
+
+    /**
+     * The student record this portal account may read, or null when nothing is linked yet.
+     * Students are soft-deleted, so the record must still resolve after the row is archived.
+     */
+    public function portalStudent(): ?Student
+    {
+        if (! $this->student_id) {
+            return null;
+        }
+
+        return Student::withTrashed()->find($this->student_id);
     }
 
     public function notifications(): HasMany

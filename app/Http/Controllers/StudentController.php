@@ -524,6 +524,22 @@ class StudentController extends Controller
                 ->orderBy('name')->get(),
             'academicYears' => AcademicYear::withTrashed()
                 ->with(['campus:id,name', 'courseCategory:id,name_en'])
+                ->where(function ($years) use ($studentCourse) {
+                    $years->whereNull('deleted_at');
+
+                    // Academic years are removed outright now, so a trashed one is only listed
+                    // here when this enrollment still points at it - otherwise editing the
+                    // student would silently reselect another year.
+                    foreach ([
+                        $studentCourse->semester?->academic_year_id,
+                        $studentCourse->course?->category?->academic_year_id,
+                        $studentCourse->studyGroup?->academic_year_id,
+                    ] as $usedYearId) {
+                        if ($usedYearId) {
+                            $years->orWhere('id', $usedYearId);
+                        }
+                    }
+                })
                 ->orderByDesc('from')->get(),
         ];
     }

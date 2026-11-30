@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Campus;
 use App\Models\Role;
+use App\Models\Student;
 use App\Models\User;
 use App\Support\CampusContext;
+use App\Support\StudentAccountMatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,8 @@ class UserController extends Controller
             'campuses' => CampusContext::manageableCampuses(),
             'selectedCampusIds' => array_map('intval', (array) old('campus_ids', [])),
             'campusBoundRoleIds' => $this->campusBoundRoleIds(),
+            'studentRoleId' => $this->studentRoleId(),
+            'students' => $this->studentLinkChoices(),
         ]);
     }
 
@@ -65,6 +69,12 @@ class UserController extends Controller
             ],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_id' => $this->roleRules(),
+            'student_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('students', 'id')->whereNull('deleted_at'),
+                Rule::unique('users', 'student_id'),
+            ],
             'password' => [
                 'required',
                 'confirmed',
@@ -81,6 +91,7 @@ class UserController extends Controller
         ]);
 
         $data['is_active'] = $request->boolean('is_active', true);
+        $data['student_id'] = $this->resolveStudentId($request, $data);
         $data['password'] = Hash::make($data['password']);
 
         // Upload avatar for the new user.
@@ -134,6 +145,8 @@ class UserController extends Controller
             'campuses' => $choices,
             'selectedCampusIds' => $this->selectedCampusIds($user, $choices),
             'campusBoundRoleIds' => $this->campusBoundRoleIds(),
+            'studentRoleId' => $this->studentRoleId(),
+            'students' => $this->studentLinkChoices(),
         ]);
     }
 
@@ -173,6 +186,12 @@ class UserController extends Controller
             ],
             'phone' => ['nullable', 'string', 'max:50'],
             'role_id' => $this->roleRules(),
+            'student_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('students', 'id')->whereNull('deleted_at'),
+                Rule::unique('users', 'student_id')->ignore($user->id),
+            ],
             'password' => [
                 'nullable',
                 'confirmed',
@@ -235,6 +254,8 @@ class UserController extends Controller
 
         $campusIds = $this->resolveCampusIds($request, (int) $data['role_id']);
         unset($data['campus_ids']);
+
+        $data['student_id'] = $this->resolveStudentId($request, $data, $user);
 
         // A campus-scoped admin must not be able to lock themselves out of every campus.
         if ($campusIds === [] && $user->id === Auth::id() && CampusContext::isBounded($user)) {
@@ -370,6 +391,46 @@ class UserController extends Controller
             fn ($id) => (int) $id,
             Role::whereIn('name', ['admin', 'staff'])->pluck('id')->all()
         );
+    }
+
+    /** The role whose accounts sign in to the student portal instead of the CRM. */
+    private function studentRoleId(): ?int
+    {
+        $id = Role::where('name', 'student')->value('id');
+
+        return $id ? (int) $id : null;
+    }
+
+    /**
+     * A portal account is only useful once it points at a CRM record, so the form picks one and
+     * a blank pick falls back to matching the email or phone just typed. An ambiguous match (or
+     * no match at all) keeps the current link rather than pointing the account at a stranger.
+     */
+    private function resolveStudentId(Request $request, array $data, ?User $user = null): ?int
+    {
+        $studentRoleId = $this->studentRoleId();
+
+        if ($studentRoleId === null || (int) $data['role_id'] !== $studentRoleId) {
+            return null;
+        }
+
+        $picked = (int) $request->input('student_id');
+
+        if ($picked) {
+            return $picked;
+        }
+
+        $matched = StudentAccountMatcher::match($data['email'] ?? null, $data['phone'] ?? null);
+
+        return $matched ?: ($user && $user->student_id ? (int) $user->student_id : null);
+    }
+
+    /** Live students an account can be linked to. */
+    private function studentLinkChoices()
+    {
+        return Student::orderBy('name_english')
+            ->limit(500)
+            ->get(['id', 'name_english', 'name_khmer', 'student_code', 'student_stage']);
     }
 
     /** @return list<Role> */

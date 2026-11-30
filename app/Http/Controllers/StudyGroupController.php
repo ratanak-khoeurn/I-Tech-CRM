@@ -204,7 +204,7 @@ class StudyGroupController extends Controller
             'studyGroup' => $studyGroup,
             'campuses' => Campus::orderBy('name')->get(['id', 'name', 'code']),
             'courseCategories' => CourseCategory::orderBy('name_en')->get(['id', 'name_en', 'program_id', 'academic_year_id']),
-            'academicYears' => AcademicYear::with('courseCategory:id,name_en')
+            'academicYears' => AcademicYear::with(['courseCategory:id,name_en', 'courses:id', 'courseCategories:id,name_en'])
                 ->orderByDesc('academic_year')->get(['id', 'academic_year', 'campus_id', 'course_category_id']),
             'programs' => Program::orderBy('name')->get(['id', 'name']),
             'courses' => Course::orderBy('name')->get(['id', 'name', 'code', 'program_id', 'category_id']),
@@ -242,6 +242,7 @@ class StudyGroupController extends Controller
                         $yearQuery->whereHas('semester', fn ($semesterQuery) => $semesterQuery->where('academic_year_id', $studyGroup->academic_year_id))
                             ->orWhereHas('batch.semester', fn ($semesterQuery) => $semesterQuery->where('academic_year_id', $studyGroup->academic_year_id))
                             ->orWhereHas('course.category', fn ($categoryQuery) => $categoryQuery->where('academic_year_id', $studyGroup->academic_year_id))
+                            ->orWhereHas('course.academicYears', fn ($yearQuery) => $yearQuery->where('academic_years.id', $studyGroup->academic_year_id))
                             ->orWhere(function ($unassignedYearQuery) {
                                 $unassignedYearQuery->whereDoesntHave('semester')
                                     ->whereDoesntHave('batch.semester')
@@ -274,6 +275,34 @@ class StudyGroupController extends Controller
         }
 
         $academicYear = AcademicYear::findOrFail($data['academic_year_id']);
+
+        // What a year runs lives in its two pivots. A year with nothing ticked in either stays
+        // unrestricted so years created before this feature keep working.
+        $yearCourseIds = $academicYear->courses()->pluck('courses.id')->map(fn ($id) => (int) $id)->all();
+        $yearCategoryIds = $academicYear->courseCategories()->pluck('course_categories.id')->map(fn ($id) => (int) $id)->all();
+
+        if ($yearCategoryIds || $yearCourseIds) {
+            if (! $yearCategoryIds) {
+                $yearCategoryIds = array_filter([(int) $academicYear->course_category_id]);
+            }
+
+            if (! in_array((int) $category->id, $yearCategoryIds, true)) {
+                throw ValidationException::withMessages([
+                    'academic_year_id' => 'The academic year "' . $academicYear->academic_year . '" does not run this course category. Tick the category on that academic year first.',
+                ]);
+            }
+
+            if ($yearCourseIds) {
+                $outside = array_diff(array_map('intval', $data['course_ids'] ?? []), $yearCourseIds);
+
+                if ($outside) {
+                    throw ValidationException::withMessages([
+                        'course_ids' => 'Every course of this study group must be ticked in the selected academic year.',
+                    ]);
+                }
+            }
+        }
+
         $intake = Intake::findOrFail($data['intake_id']);
         preg_match_all('/\b(19|20|21)\d{2}\b/', $academicYear->academic_year, $matches);
         $academicYearValues = $matches[0] ?? [];
@@ -298,12 +327,13 @@ class StudyGroupController extends Controller
             'code' => ['required', 'string', 'max:60', Rule::unique('study_groups', 'code')->ignore($studyGroup?->id)],
             'campus_id' => CampusContext::campusRules(),
             'course_category_id' => ['required', 'integer', 'exists:course_categories,id'],
+            // Which courses the year actually runs is checked in validateAcademicSelections(),
+            // since a year now covers many courses instead of one category.
             'academic_year_id' => [
                 'required',
                 'integer',
                 Rule::exists('academic_years', 'id')
-                    ->where('campus_id', $request->input('campus_id'))
-                    ->where('course_category_id', $categoryId),
+                    ->where('campus_id', $request->input('campus_id')),
             ],
             'program_id' => ['required', 'integer', 'exists:programs,id'],
             'all_courses' => ['required', 'boolean'],

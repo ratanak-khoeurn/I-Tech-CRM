@@ -19,6 +19,7 @@ class CoreSeeder extends Seeder
             ['name' => 'admin', 'display_name' => 'Admin', 'description' => 'Manage students, staff, communication, and reports.'],
             ['name' => 'staff', 'display_name' => 'Staff', 'description' => 'View and update assigned student records and communication history.'],
             ['name' => 'student', 'display_name' => 'Student', 'description' => 'Read-only access to permitted student information.'],
+            ['name' => 'student_portal', 'display_name' => 'Student Portal (shared)', 'description' => 'One login for all students: centre announcements, events and course materials. No personal records.'],
         ];
         foreach ($roles as $r) {
             Role::firstOrCreate(['name' => $r['name']], $r);

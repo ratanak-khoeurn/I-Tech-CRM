@@ -17,7 +17,7 @@ class LoginController extends Controller
     public function show(): View
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route(Auth::user()->isPortalUser() ? 'portal.dashboard' : 'dashboard');
         }
 
         return view('auth.login', [
@@ -74,6 +74,14 @@ class LoginController extends Controller
         }
 
         AuditLog::record('login', 'user', $user->id, $user->name . ' logged in');
+
+        // A portal account has no CRM screens to land on, and an "intended" URL from a
+        // link it may not open would only bounce it straight back to a 403.
+        if ($user->isPortalUser()) {
+            return $warning === null
+                ? redirect()->route('portal.dashboard')->with('success', 'Welcome back, ' . $user->name . '.')
+                : redirect()->route('portal.dashboard')->with('warning', $warning);
+        }
 
         $redirect = redirect()->intended(route('dashboard'));
 

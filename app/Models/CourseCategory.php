@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Collection;
 
 class CourseCategory extends Model
 {
@@ -80,17 +82,26 @@ class CourseCategory extends Model
     }
 
     /**
-     * Course Category has many Academic Years.
+     * The academic years that run this category, from the yearly tick list.
      *
-     * academic_years.course_category_id
-     * references
-     * course_categories.id
+     * academic_year_course_category joins
+     * course_categories.id to academic_years.id
      */
-    public function academicYears()
+    public function academicYears(): BelongsToMany
     {
-        return $this->hasMany(
-            AcademicYear::class,
-            'course_category_id'
-        );
+        return $this->belongsToMany(AcademicYear::class, 'academic_year_course_category')->withTimestamps();
+    }
+
+    /**
+     * Every year this category shows up in: the tick list plus the single
+     * course_categories.academic_year_id column the category form still writes.
+     */
+    public function allAcademicYears(): Collection
+    {
+        return $this->academicYears
+            ->concat($this->academicYear ? [$this->academicYear] : [])
+            ->unique('id')
+            ->sortByDesc('from')
+            ->values();
     }
 }

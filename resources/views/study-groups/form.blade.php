@@ -25,6 +25,8 @@
             'label' => $year->academic_year,
             'campusId' => $year->campus_id,
             'categoryId' => $year->course_category_id,
+            'courseIds' => $year->courses->pluck('id')->map(fn ($id) => (string) $id)->all(),
+            'categoryIds' => $year->courseCategories->pluck('id')->map(fn ($id) => (string) $id)->all(),
         ])->values(),
         'programs' => $programs->map(fn ($program) => ['id' => $program->id, 'name' => $program->name])->values(),
         'courses' => $courses->map(fn ($course) => ['id' => $course->id, 'name' => $course->name, 'code' => $course->code, 'programId' => $course->program_id, 'categoryId' => $course->category_id])->values(),
@@ -77,6 +79,7 @@
                         <option value="">Academic Year</option>
                     </select>
                     @error('academic_year_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    <div class="form-text">Only years that run this category appear. The courses ticked on the year limit the list below.</div>
                 </div>
             </div>
 
@@ -108,6 +111,7 @@
                     <select id="course_ids" name="course_ids[]" class="form-select @error('course_ids') is-invalid @enderror" multiple size="4" aria-describedby="coursesHelp">
                     </select>
                     <div id="coursesHelp" class="form-text">Choose one or more courses for this study group. Use Ctrl (Windows) or Command (Mac) for multiple selections.</div>
+                    <div id="courseYearHint" class="form-text text-danger"></div>
                     @error('course_ids')<div class="text-danger small">{{ $message }}</div>@enderror
                     @error('course_ids.*')<div class="text-danger small">{{ $message }}</div>@enderror
                 </div>
@@ -199,8 +203,20 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function yearsForSelection() {
-        return options.years.filter((row) => String(row.campusId) === campus.value
-            && String(row.categoryId) === category.value);
+        return options.years.filter(function (row) {
+            if (String(row.campusId) !== campus.value) return false;
+            // A year runs many categories now; its single category label only counts while the
+            // year has no ticks yet, so a half-migrated year keeps behaving as before.
+            const categories = row.categoryIds.length ? row.categoryIds : [String(row.categoryId)];
+
+            return categories.includes(String(category.value));
+        });
+    }
+
+    function yearCourseIds() {
+        const row = options.years.find((item) => String(item.id) === year.value);
+
+        return (row?.courseIds || []).map(String);
     }
 
     function programsForSelection() {
@@ -216,14 +232,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function refreshCourses(selected = []) {
+        const ticked = yearCourseIds();
         const rows = options.courses.filter((row) => String(row.categoryId) === category.value
-            && String(row.programId) === program.value);
+            && String(row.programId) === program.value
+            && (!ticked.length || ticked.includes(String(row.id))));
         setOptions(courseSelect, 'Courses', rows, (row) => row.id,
             (row) => `${row.name}${row.code ? ' (' + row.code + ')' : ''}`);
         Array.from(courseSelect.options).forEach(function (option) {
             if (selected.map(String).includes(option.value)) option.selected = true;
         });
         courseSelect.required = allCourses.value === '0';
+
+        const hint = document.getElementById('courseYearHint');
+        if (hint) {
+            hint.textContent = rows.length === 0 && ticked.length
+                ? 'The selected academic year runs no course of this category and program. Tick more courses on that academic year.'
+                : '';
+        }
     }
 
     function refreshIntakes(selected = '') {
@@ -264,7 +289,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     campus.addEventListener('change', () => refreshAcademicOptions());
     category.addEventListener('change', () => refreshAcademicOptions());
-    year.addEventListener('change', () => refreshIntakes());
+    year.addEventListener('change', function () { refreshIntakes(); refreshCourses(); });
     program.addEventListener('change', () => refreshCourses());
     allCourses.addEventListener('change', toggleCourseScope);
 

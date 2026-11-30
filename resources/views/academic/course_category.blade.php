@@ -246,7 +246,25 @@
 
                     <td>
 
-                        {{ $category->academicYear->academic_year ?? '—' }}
+                        @php
+                            // The year chosen on this category's form, plus every year that
+                            // ticks the category on the Academic Years page.
+                            $categoryYears = $category->allAcademicYears();
+                        @endphp
+
+                        @if($categoryYears->isEmpty())
+
+                            <span class="text-muted">—</span>
+
+                        @else
+
+                            @foreach($categoryYears as $year)
+                                <span class="badge text-bg-{{ (int) $year->id === (int) $category->academic_year_id ? 'primary' : 'light text-dark border' }}">
+                                    {{ $year->academic_year }}
+                                </span>
+                            @endforeach
+
+                        @endif
 
                     </td>
 
@@ -470,6 +488,10 @@
                                                 @endforeach
 
                                             </select>
+
+                                            <div class="form-text">
+                                                Also ticks this category on that year's page.
+                                            </div>
 
                                         </div>
 
