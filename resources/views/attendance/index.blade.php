@@ -18,9 +18,11 @@
 
 @if($scan = session('attendance_scan'))
     @php
-        $scanAlert = match ($scan['action']) {
-            'checked_in' => 'success',
-            'checked_out' => 'info',
+        // A student who scans after their class start still gets in, but the desk should see it in amber.
+        $scanAlert = match (true) {
+            $scan['action'] === 'checked_in' && ($scan['remark'] ?? null) === 'Late' => 'warning',
+            $scan['action'] === 'checked_in' => 'success',
+            $scan['action'] === 'checked_out' => 'info',
             default => 'secondary',
         };
     @endphp

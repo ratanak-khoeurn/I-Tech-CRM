@@ -45,6 +45,9 @@ return [
 
     'attendance_late' => [
         'after' => env('ATTENDANCE_LATE_AFTER', '08:10'),
+        // A student's own class start is the yardstick; this is how many minutes past it they may
+        // still scan on time.
+        'student_grace' => (int) env('ATTENDANCE_LATE_STUDENT_GRACE', 15),
     ],
 
 ];
