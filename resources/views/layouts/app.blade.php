@@ -160,7 +160,7 @@
                 <div class="nav-section">Finance &amp; Reporting</div>
                 @if (auth()->user()->isAdmin())
                     <a href="{{ route('invoices.index') }}"
-                        class="nav-link {{ request()->routeIs('invoices.*', 'payments.*', 'fee-structures.*') ? 'active' : '' }}">
+                        class="nav-link {{ request()->routeIs('invoices.*', 'payments.*', 'receipts.*', 'fee-structures.*') ? 'active' : '' }}">
                         <i class="bi bi-cash-coin"></i> Finance
                     </a>
                 @endif

@@ -28,6 +28,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OpportunityController;
 use App\Http\Controllers\OutreachCampaignController;
 use App\Http\Controllers\OutreachLeadController;
+use App\Http\Controllers\PaymentReceiptController;
 use App\Http\Controllers\PipelineController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\ProfileController;
@@ -176,6 +177,8 @@ Route::middleware('auth')->group(function () {
         Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');
         Route::delete('payments/{payment}', [InvoiceController::class, 'destroyPayment'])->name('payments.destroy');
         Route::get('payments', [InvoiceController::class, 'payments'])->name('payments.index');
+        Route::get('payment-receipts', [PaymentReceiptController::class, 'index'])->name('receipts.index');
+        Route::get('payment-receipts/export', [PaymentReceiptController::class, 'export'])->name('receipts.export');
         Route::resource('fee-structures', FeeStructureController::class)->except(['show', 'create'])->parameters(['fee-structures' => 'feeStructure']);
     });
 

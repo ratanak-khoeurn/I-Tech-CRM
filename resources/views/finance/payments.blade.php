@@ -12,6 +12,7 @@
     <li class="nav-item"><a class="nav-link" href="{{ route('invoices.index') }}">Invoices</a></li>
     <li class="nav-item"><a class="nav-link" href="{{ route('fee-structures.index') }}">Fee Setup</a></li>
     <li class="nav-item"><a class="nav-link active" href="{{ route('payments.index') }}">Payments</a></li>
+    <li class="nav-item"><a class="nav-link" href="{{ route('receipts.index') }}">Receipts</a></li>
 </ul>
 
 <div class="row g-3 mb-3">

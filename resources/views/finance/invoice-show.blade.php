@@ -39,6 +39,7 @@
                 <button class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
             </form>
         @endif
+        <a href="{{ route('invoices.index') }}" class="btn btn-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
     </div>
 </div>
 
