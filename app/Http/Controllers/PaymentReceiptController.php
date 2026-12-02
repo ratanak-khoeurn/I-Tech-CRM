@@ -24,8 +24,12 @@ class PaymentReceiptController extends Controller
         $html = view('finance.receipts-excel', $report)->render();
         $filename = 'payment_receipt_report_' . $report['from']->format('d-m-Y') . '-' . $report['to']->format('d-m-Y');
 
-        return response($html, 200, ['Content-Type' => 'application/vnd.ms-excel'])
-            ->header('Content-Disposition', 'attachment; filename="' . $filename . '.xls"');
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '.xls"',
+            'Content-Length' => strlen($html),
+            'Accept-Ranges' => 'none',
+        ]);
     }
 
     /**

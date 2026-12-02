@@ -95,6 +95,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/face', [AttendanceController::class, 'index'])->name('face');
         Route::get('/finger', [AttendanceController::class, 'index'])->name('finger');
         Route::get('class', [ClassAttendanceController::class, 'index'])->name('class');
+        Route::get('class/export', [ClassAttendanceController::class, 'export'])->name('class.export');
         Route::post('class', [ClassAttendanceController::class, 'store'])->name('class.store');
         Route::get('export', [AttendanceController::class, 'export'])->name('export');
         Route::post('/scan', [AttendanceController::class, 'scan'])->name('scan');

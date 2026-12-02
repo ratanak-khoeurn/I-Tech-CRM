@@ -1176,9 +1176,19 @@ class StudentController extends Controller
         $student->load(['studentCourses.course', 'studentCourses.campus']);
         $course = $student->studentCourses->sortByDesc('graduation_date')->first();
 
-        return \Barryvdh\DomPDF\Facade\Pdf::loadView('students.certificate', compact('student', 'course'))
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('students.certificate', compact('student', 'course'))
             ->setPaper('a4', 'landscape')
-            ->stream('certificate-' . $student->student_code . '.pdf');
+            ->output();
+
+        // Not Pdf::stream(): it leaves Content-Length unset, so Apache answers with
+        // Transfer-Encoding: chunked and download managers (IDM) both mangle the file and
+        // then fail to resume it, because a generated PDF cannot honour a Range request.
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="certificate-' . $student->student_code . '.pdf"',
+            'Content-Length' => strlen($pdf),
+            'Accept-Ranges' => 'none',
+        ]);
     }
 
     private function authorizeEnrollmentManage(Student $student): void

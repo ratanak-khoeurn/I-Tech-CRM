@@ -82,15 +82,20 @@ class ReportController extends Controller
                 $pdf->setPaper('a4', 'landscape');
             }
 
-            return $pdf->download('report-' . $type . '-' . now()->format('Y-m-d') . '.pdf');
+            return $pdf->download('report-' . $type . '-' . now()->format('Y-m-d') . '.pdf')
+                ->header('Accept-Ranges', 'none');
         }
 
         $filename = 'report-' . $type . '-' . now()->format('Y-m-d-His');
         if ($format === 'excel') {
             // Spreadsheet-compatible HTML table (opens directly in Excel)
             $html = view('reports.excel', ['title' => $rows['title'], 'columns' => $rows['columns'], 'rows' => $rows['rows']])->render();
-            return response($html, 200, ['Content-Type' => 'application/vnd.ms-excel'])
-                ->header('Content-Disposition', 'attachment; filename="' . $filename . '.xls"');
+            return response($html, 200, [
+                'Content-Type' => 'application/vnd.ms-excel',
+                'Content-Disposition' => 'attachment; filename="' . $filename . '.xls"',
+                'Content-Length' => strlen($html),
+                'Accept-Ranges' => 'none',
+            ]);
         }
 
         return response()->streamDownload(function () use ($rows) {

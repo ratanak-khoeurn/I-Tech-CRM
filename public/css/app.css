@@ -225,6 +225,80 @@ body {
     .receipt-item { grid-template-columns: 2.6rem minmax(0, 1fr); }
     .receipt-side { grid-column: 2; text-align: left; }
 }
+/* ---------- Class register ---------- */
+.reg-toolbar {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem;
+    padding: .85rem 1.1rem;
+}
+.reg-toolbar .form-label { display: flex; align-items: center; gap: .3rem; color: #64748b; text-transform: uppercase; font-size: .68rem; letter-spacing: .06em; }
+.reg-toolbar .form-select, .reg-toolbar input[type="date"] { min-width: 13rem; border-radius: .5rem; }
+.reg-hint { font-size: .76rem; color: #94a3b8; margin-left: auto; align-self: center; }
+
+.reg-stats { display: flex; flex-wrap: wrap; gap: .6rem; }
+.reg-stat {
+    background: #fff; border: 1px solid #e2e8f0; border-left: 3px solid #cbd5e1;
+    border-radius: .6rem; padding: .55rem .75rem; min-width: 0;
+    flex: 1 1 8rem; max-width: 11rem;
+}
+.reg-stat-value { font-size: 1.2rem; font-weight: 700; color: #0f172a; line-height: 1.15; }
+.reg-stat-label { font-size: .68rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reg-stat.is-total { border-left-color: var(--crm-blue); }
+.reg-stat.is-present { border-left-color: #16a34a; } .reg-stat.is-present .reg-stat-value { color: #15803d; }
+.reg-stat.is-absent { border-left-color: #dc2626; } .reg-stat.is-absent .reg-stat-value { color: #b91c1c; }
+.reg-stat.is-late { border-left-color: #ea580c; } .reg-stat.is-late .reg-stat-value { color: #c2410c; }
+.reg-stat.is-excused { border-left-color: #64748b; }
+.reg-stat.is-none { border-left-color: #94a3b8; } .reg-stat.is-none .reg-stat-value { color: #64748b; }
+
+.reg-progress { height: 6px; border-radius: 3px; background: #eef2f7; overflow: hidden; }
+.reg-progress span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--crm-blue), #42a5f5); transition: width .2s ease; }
+
+.reg-card .card-header { background: linear-gradient(180deg, #fff, #f8fbff); padding: .8rem 1.1rem; }
+.reg-month { display: flex; align-items: center; gap: .4rem; background: #f1f6fc; border: 1px solid #dfe9f5; border-radius: .55rem; padding: .2rem .2rem .2rem .6rem; }
+.reg-month label { font-size: .68rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; margin: 0; }
+.reg-month input { border: 0; background: transparent; font-size: .8rem; padding: .2rem; }
+.reg-month input:focus { outline: 2px solid rgba(21,101,192,.25); border-radius: .35rem; }
+
+/* .table-responsive is a scroll container, so a sticky header can never stick here —
+   the page scrolls, not it. Keep the header solid so it reads as a header anyway. */
+.reg-roster thead th { background: var(--crm-blue-light); }
+.reg-roster tbody tr { border-left: 3px solid transparent; }
+.reg-roster tbody tr.is-marked { border-left-color: var(--reg-mark, var(--crm-blue)); background: #fbfdff; }
+.reg-roster tbody tr.mark-present { --reg-mark: #16a34a; }
+.reg-roster tbody tr.mark-absent { --reg-mark: #dc2626; }
+.reg-roster tbody tr.mark-late { --reg-mark: #ea580c; }
+.reg-roster tbody tr.mark-excused { --reg-mark: #64748b; }
+.reg-roster td { padding-top: .6rem; padding-bottom: .6rem; }
+.reg-avatar {
+    width: 2.1rem; height: 2.1rem; border-radius: 50%; flex: none;
+    background: var(--crm-blue-light); color: var(--crm-blue-dark);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .78rem; font-weight: 700; letter-spacing: .02em;
+}
+.reg-name { font-weight: 600; color: #0f172a; font-size: .88rem; }
+.reg-sub { font-size: .74rem; color: #94a3b8; }
+.reg-scan { font-variant-numeric: tabular-nums; font-weight: 600; color: #0f7b88; background: #e6f6f8; border-radius: 2rem; padding: .15rem .55rem; font-size: .76rem; }
+.reg-scan.none { color: #b6c2d2; background: transparent; font-weight: 400; }
+
+/* Bootstrap's btn-check radios already fill the matched outline button; this only tightens the row. */
+.reg-status .btn { font-size: .74rem; padding: .22rem .55rem; border-radius: .4rem !important; margin: 0 .12rem .12rem 0; border-width: 1px; }
+.reg-status .btn-check:checked + .btn { box-shadow: 0 0 0 .15rem rgba(15,23,42,.06); font-weight: 600; }
+.reg-note { border: 1px dashed #dbe4ee; background: transparent; font-size: .8rem; }
+.reg-note:focus { border-style: solid; background: #fff; }
+.reg-note:disabled { background: transparent; border-color: transparent; opacity: .55; }
+
+.reg-footer {
+    position: sticky; bottom: 0; z-index: 3;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .8rem;
+    padding: .8rem 1.1rem; background: rgba(255,255,255,.94); backdrop-filter: blur(2px);
+    border-top: 1px solid #e8eef6;
+}
+.reg-empty { text-align: center; padding: 2.4rem 1rem; color: #94a3b8; }
+.reg-empty i { font-size: 2.4rem; display: block; margin-bottom: .5rem; opacity: .45; }
+@media (max-width: 575.98px) {
+    .reg-toolbar .form-select, .reg-toolbar input[type="date"] { min-width: 0; width: 100%; }
+    .reg-hint { margin-left: 0; }
+}
+
 @media print {
     .no-print, .sidebar, .topbar { display: none !important; }
     .main-area { margin-left: 0; }

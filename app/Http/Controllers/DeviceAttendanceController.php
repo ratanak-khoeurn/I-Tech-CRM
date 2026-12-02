@@ -28,6 +28,8 @@ class DeviceAttendanceController extends Controller
         return response($csv, 200, [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="attendance-punch-template.csv"',
+            'Content-Length' => strlen($csv),
+            'Accept-Ranges' => 'none',
         ]);
     }
 

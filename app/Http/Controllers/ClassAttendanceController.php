@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -28,7 +29,8 @@ class ClassAttendanceController extends Controller
     {
         $date = $this->dateOf($request);
         $studyGroups = StudyGroup::orderBy('name')->get(['id', 'name', 'code', 'study_time', 'campus_id']);
-        $studyGroup = $studyGroups->firstWhere('id', (int) $request->query('study_group_id')) ?? $studyGroups->first();
+        // No class is picked for the visitor: the roster only appears when "Show roster" is pressed.
+        $studyGroup = $studyGroups->firstWhere('id', (int) $request->query('study_group_id'));
 
         $students = $studyGroup
             ? Student::whereIn('id', $this->rosterIds($studyGroup)->all() ?: [0])
@@ -49,6 +51,9 @@ class ClassAttendanceController extends Controller
         $counts = collect(ClassAttendance::STATUSES)
             ->mapWithKeys(fn ($label, $status) => [$status => $marks->where('status', $status)->count()]);
 
+        // Pre-fill the backup sheet with the month the register is showing.
+        $exportMonth = $this->monthOf($request)->format('Y-m');
+
         return view('attendance.class', [
             'studyGroups' => $studyGroups,
             'studyGroup' => $studyGroup,
@@ -57,6 +62,7 @@ class ClassAttendanceController extends Controller
             'scans' => $scans,
             'counts' => $counts,
             'date' => $date,
+            'exportMonth' => $exportMonth,
         ]);
     }
 
@@ -115,6 +121,66 @@ class ClassAttendanceController extends Controller
     }
 
     /**
+     * The register as an offline Excel backup, for the day the system is unreachable.
+     *
+     * One month per sheet, laid out as a calendar grid: every day of the month gets a column, each
+     * student a row, and the cell holds the status code the teacher ticked.
+     */
+    public function export(Request $request)
+    {
+        $studyGroup = StudyGroup::find((int) $request->query('study_group_id'), ['id', 'name', 'code', 'study_time', 'campus_id']);
+
+        if (! $studyGroup) {
+            return redirect()
+                ->route('attendance.class', array_filter($request->only(['date'])))
+                ->with('error', 'Select a class in the register first — the export covers one class at a time.');
+        }
+
+        CampusContext::authorize($studyGroup->campus_id);
+        $month = $this->monthOf($request);
+        $lastDay = $month->copy()->endOfMonth();
+
+        $students = Student::whereIn('id', $this->rosterIds($studyGroup)->all() ?: [0])
+            ->orderBy('name_english')
+            ->get(['id', 'name_english', 'name_khmer', 'student_code']);
+
+        $rows = ClassAttendance::with('marker:id,name')
+            ->where('study_group_id', $studyGroup->id)
+            ->whereBetween('attendance_date', [$month->toDateString(), $lastDay->toDateString()])
+            ->orderBy('attendance_date')
+            ->orderBy('id')
+            ->get();
+
+        $marks = $rows->mapWithKeys(fn (ClassAttendance $row) => [
+            $row->student_id . '|' . $row->attendance_date->format('j') => $row->status,
+        ]);
+
+        AuditLog::record('export', 'class_attendance', $studyGroup->id,
+            "Exported class register for {$studyGroup->name} " . $month->format('F Y') . ' (' . $rows->count() . ' mark(s))');
+
+        $html = view('attendance.class-excel', [
+            'studyGroup' => $studyGroup,
+            'students' => $students,
+            'rows' => $rows,
+            'marks' => $marks,
+            'month' => $month,
+            'lastDay' => (int) $lastDay->day,
+            'weekdays' => collect(range(1, (int) $lastDay->day))
+                ->mapWithKeys(fn (int $day) => [$day => $month->copy()->day($day)->format('D')]),
+        ])->render();
+
+        $filename = 'class_register_' . Str::slug($studyGroup->code ?: $studyGroup->name)
+            . '_' . $month->format('Y-m');
+
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '.xls"',
+            'Content-Length' => strlen($html),
+            'Accept-Ranges' => 'none',
+        ]);
+    }
+
+    /**
      * Every student the class is made of.
      *
      * A class is populated two ways here — direct group membership and an enrollment that names
@@ -139,6 +205,25 @@ class ClassAttendanceController extends Controller
             return Carbon::parse($date)->toDateString();
         } catch (\Throwable) {
             return now()->toDateString();
+        }
+    }
+
+    /**
+     * Which month the backup sheet covers: the one asked for, else the register's own month.
+     */
+    private function monthOf(Request $request): Carbon
+    {
+        $fallback = Carbon::parse($this->dateOf($request))->startOfMonth();
+        $value = trim((string) $request->input('month'));
+
+        if ($value === '') {
+            return $fallback;
+        }
+
+        try {
+            return Carbon::parse($value)->startOfMonth();
+        } catch (\Throwable) {
+            return $fallback;
         }
     }
 }
