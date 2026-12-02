@@ -406,6 +406,7 @@ class StudentController extends Controller
             $student->studyGroups()->sync($validated['study_group_ids'] ?? []);
             $this->attachEnrollmentStudyGroup($student, $validated);
             $this->assignHomeCampus($student);
+            $this->billClubFees($student);
 
             return $student;
         });
@@ -619,7 +620,14 @@ class StudentController extends Controller
             $student->schoolClubs()->sync($validated['school_club_ids'] ?? []);
             $student->studyGroups()->sync($validated['study_group_ids'] ?? []);
             $this->attachEnrollmentStudyGroup($student, $validated);
+            $this->billClubFees($student);
         });
+    }
+
+    /** A club costs what the club page says it costs, so its price joins the student's open bill. */
+    private function billClubFees(Student $student, ?StudentCourse $enrollment = null): ?Invoice
+    {
+        return app(\App\Services\ClubFeeBilling::class)->sync($student, $enrollment ?? $student->activeEnrollment());
     }
 
     private function attachEnrollmentStudyGroup(Student $student, array $validated): void
@@ -1364,8 +1372,11 @@ class StudentController extends Controller
                 'center_name' => \App\Models\Setting::get('center_name', 'Education Center'),
             ]);
             $this->stampHomeCampus($student, $enrollment);
+            $invoice = $this->createCourseInvoice($enrollment);
+            // A club ticked before this course existed still has to reach a bill.
+            $invoice = $this->billClubFees($student, $enrollment) ?? $invoice;
 
-            return [$enrollment, $this->createCourseInvoice($enrollment)];
+            return [$enrollment, $invoice];
         });
 
         AuditLog::record('updated', 'student', $student->id, "Enrolled {$student->name_english} in course {$enrollment->course?->name}");

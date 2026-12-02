@@ -766,11 +766,17 @@
                                         <div class="col-md-4 col-sm-6">
                                             <label class="form-check border rounded p-2 ps-5">
                                                 <input class="form-check-input" type="checkbox" name="school_club_ids[]" value="{{ $club->id }}" @checked(in_array($club->id, $selectedClubIds))>
-                                                <span class="form-check-label">{{ $club->name }}</span>
+                                                <span class="form-check-label">
+                                                    {{ $club->name }}
+                                                    @if((float) $club->price > 0)
+                                                        <span class="text-muted small">{{ \App\Support\Money::sign($club->currency) }}{{ number_format((float) $club->price, 2) }}{{ $club->billing_period ? ' / ' . ucwords(str_replace('_', ' ', $club->billing_period)) : '' }}</span>
+                                                    @endif
+                                                </span>
                                             </label>
                                         </div>
                                     @endforeach
                                 </div>
+                                <div class="form-text">Ticking a club adds its fee to the student's invoice.</div>
                             @endif
                             @error('school_club_ids.*')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>

@@ -274,6 +274,7 @@ class InvoiceController extends Controller
             'amount_currency' => ['nullable', Rule::in(array_keys(Money::CURRENCIES))],
             'items' => ['required', 'array', 'min:1'],
             'items.*.description' => ['required', 'string', 'max:255'],
+            'items.*.school_club_id' => ['nullable', 'integer', 'exists:school_clubs,id'],
             'items.*.currency' => ['nullable', Rule::in(array_keys(Money::CURRENCIES))],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
@@ -306,6 +307,8 @@ class InvoiceController extends Controller
 
             $items[] = [
                 'description' => $item['description'],
+                // A hand-added row posts this field empty; 0 is never a club id either.
+                'school_club_id' => empty($item['school_club_id']) ? null : (int) $item['school_club_id'],
                 'currency' => $currency,
                 'quantity' => $item['quantity'],
                 'unit_price' => $unitPrice,

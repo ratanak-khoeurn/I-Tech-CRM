@@ -11,7 +11,7 @@ class InvoiceItem extends Model
     public const DISCOUNT_UNITS = ['amount' => '$', 'percent' => '%'];
 
     protected $fillable = [
-        'invoice_id', 'description', 'currency', 'quantity', 'unit_price', 'entered_unit_price',
+        'invoice_id', 'description', 'school_club_id', 'currency', 'quantity', 'unit_price', 'entered_unit_price',
         'payment_method', 'discount', 'entered_discount', 'discount_type', 'amount',
     ];
 

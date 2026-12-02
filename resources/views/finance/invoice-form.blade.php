@@ -129,11 +129,13 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @php($rows = old('items', $invoice->exists ? $invoice->items->map(fn ($i) => ['description' => $i->description, 'quantity' => $i->quantity, 'currency' => $i->currency ?: 'USD', 'unit_price' => $i->typedUnitPrice(), 'payment_method' => $i->payment_method ?: 'cash', 'discount' => $i->discountInOwnUnit(), 'discount_type' => $i->discount_type ?: 'amount'])->all() : []))
+                        @php($rows = old('items', $invoice->exists ? $invoice->items->map(fn ($i) => ['description' => $i->description, 'school_club_id' => $i->school_club_id, 'quantity' => $i->quantity, 'currency' => $i->currency ?: 'USD', 'unit_price' => $i->typedUnitPrice(), 'payment_method' => $i->payment_method ?: 'cash', 'discount' => $i->discountInOwnUnit(), 'discount_type' => $i->discount_type ?: 'amount'])->all() : []))
                         @forelse($rows as $i => $row)
                             @php($rowCurrency = in_array($row['currency'] ?? null, array_keys(\App\Support\Money::CURRENCIES), true) ? $row['currency'] : old('amount_currency', 'USD'))
                             <tr class="item-row">
-                                <td><input type="text" name="items[{{ $i }}][description]" class="form-control" value="{{ $row['description'] ?? '' }}" required></td>
+                                {{-- Rebuilding the invoice must not forget that a line is a club fee, or
+                                     saving the student later would add the same club price a second time. --}}
+                                <td><input type="text" name="items[{{ $i }}][description]" class="form-control" value="{{ $row['description'] ?? '' }}" required><input type="hidden" name="items[{{ $i }}][school_club_id]" value="{{ $row['school_club_id'] ?? '' }}"></td>
                                 <td><input type="number" name="items[{{ $i }}][quantity]" class="form-control qty" min="1" value="{{ $row['quantity'] ?? 1 }}" required></td>
                                 <td>
                                     <div class="d-flex gap-1">
@@ -417,7 +419,7 @@
         var tr = document.createElement('tr');
         tr.className = 'item-row';
         tr.innerHTML =
-            '<td><input type="text" name="items[' + index + '][description]" class="form-control" required></td>' +
+            '<td><input type="text" name="items[' + index + '][description]" class="form-control" required><input type="hidden" name="items[' + index + '][school_club_id]" value=""></td>' +
             '<td><input type="number" name="items[' + index + '][quantity]" class="form-control qty" min="1" value="1" required></td>' +
             '<td>' + priceCellHtml(cur) + '</td>' +
             '<td>' + discountCellHtml(cur) + '</td>' +
